@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chain Lens — Bitcoin Transaction Visualizer</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: system-ui, sans-serif;
+      font-size: 14px;
+      background: #f4f4f4;
+      color: #222;
+    }
+
+    header {
+      background: #1a1a2e;
+      color: #fff;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    header h1 {
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    header span {
+      font-size: 12px;
+      color: #aaa;
+    }
+
+    .tabs {
+      display: flex;
+      border-bottom: 2px solid #ddd;
+      background: #fff;
+    }
+
+    .tab {
+      padding: 10px 24px;
+      cursor: pointer;
+      border: none;
+      background: none;
+      font-size: 14px;
+      color: #555;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -2px;
+    }
+
+    .tab.active {
+      color: #1a1a2e;
+      border-bottom-color: #1a1a2e;
+      font-weight: 600;
+    }
+
+    .page {
+      display: none;
+      padding: 20px;
+      max-width: 1000px;
+      margin: 0 auto;
+    }
+
+    .page.active {
+      display: block;
+    }
+
+    .card {
+      background: #fff;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    .card h2 {
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 12px;
+      color: #333;
+    }
+
+    textarea {
+      width: 100%;
+      height: 120px;
+      font-family: monospace;
+      font-size: 12px;
+      padding: 8px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      resize: vertical;
+    }
+
+    button {
+      padding: 8px 18px;
+      background: #1a1a2e;
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    button:hover {
+      background: #2a2a4e;
+    }
+
+    button.secondary {
+      background: #eee;
+      color: #333;
+    }
+
+    button.secondary:hover {
+      background: #ddd;
+    }
+
+    .error-box {
+      background: #fff3f3;
+      border: 1px solid #f5c6c6;
+      border-radius: 4px;
+      padding: 10px 14px;
+      color: #c00;
+      font-size: 13px;
+      margin-bottom: 16px;
+    }
+
+    /* Stats grid */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .stat {
+      background: #f8f8f8;
+      border: 1px solid #eee;
+      border-radius: 4px;
+      padding: 10px 12px;
+    }
+
+    .stat .label {
+      font-size: 11px;
+      color: #777;
+      margin-bottom: 4px;
+    }
+
+    .stat .value {
+      font-size: 15px;
+      font-weight: 600;
+      color: #1a1a2e;
+      word-break: break-all;
+    }
+
+    .stat .value.mono {
+      font-family: monospace;
+      font-size: 12px;
+    }
+
+    /* Flow diagram */
+    .flow {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .flow-col {
+      flex: 1;
+    }
+
+    .flow-col h3 {
+      font-size: 12px;
+      color: #777;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 8px;
+    }
+
+    .flow-mid {
+      flex: 0 0 80px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding-top: 24px;
+    }
+
+    .flow-arrow {
+      font-size: 20px;
+      color: #888;
+    }
+
+    .flow-mid .fee-label {
+      font-size: 11px;
+      color: #e55;
+      text-align: center;
+      margin-top: 4px;
+    }
+
+    .flow-item {
+      background: #f0f4ff;
+      border: 1px solid #c5d0f0;
+      border-radius: 4px;
+      padding: 8px 10px;
+      margin-bottom: 6px;
+    }
+
+    .flow-item .addr {
+      font-family: monospace;
+      font-size: 11px;
+      color: #333;
+      word-break: break-all;
+    }
+
+    .flow-item .amount {
+      font-size: 13px;
+      font-weight: 600;
+      color: #2a4;
+      margin-top: 3px;
+    }
+
+    .flow-item.output {
+      background: #f0fff4;
+      border-color: #b0dfc0;
+    }
+
+    .flow-item.op-return {
+      background: #fffff0;
+      border-color: #ddd890;
+    }
+
+    /* Script type badge */
+    .badge {
+      display: inline-block;
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 10px;
+      background: #e8e8e8;
+      color: #444;
+      margin-left: 4px;
+      vertical-align: middle;
+    }
+
+    .badge.p2pkh {
+      background: #dde8ff;
+      color: #226;
+    }
+
+    .badge.p2sh {
+      background: #e8ddff;
+      color: #526;
+    }
+
+    .badge.p2wpkh {
+      background: #ddffe8;
+      color: #262;
+    }
+
+    .badge.p2wsh {
+      background: #d8f4e8;
+      color: #264;
+    }
+
+    .badge.p2tr {
+      background: #ffe8dd;
+      color: #622;
+    }
+
+    .badge.op_return {
+      background: #fffadd;
+      color: #664;
+    }
+
+    .badge.unknown {
+      background: #f0f0f0;
+      color: #888;
+    }
+
+    /* Warnings */
+    .warning {
+      background: #fffbe6;
+      border: 1px solid #f0d060;
+      border-radius: 4px;
+      padding: 8px 12px;
+      margin-bottom: 6px;
+      font-size: 13px;
+    }
+
+    .warning strong {
+      color: #996600;
+    }
+
+    /* Details toggle */
+    .details-toggle {
+      font-size: 13px;
+      color: #558;
+      cursor: pointer;
+      background: none;
+      border: none;
+      padding: 0;
+      text-decoration: underline;
+    }
+
+    .details-section {
+      margin-top: 10px;
+      display: none;
+    }
+
+    .details-section.open {
+      display: block;
+    }
+
+    .mono-block {
+      font-family: monospace;
+      font-size: 11px;
+      background: #f5f5f5;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      padding: 8px;
+      word-break: break-all;
+      white-space: pre-wrap;
+    }
+
+    /* Tooltips */
+    [data-tip] {
+      cursor: help;
+      border-bottom: 1px dotted #aaa;
+    }
+
+    [data-tip]:hover::after {
+      content: attr(data-tip);
+      position: absolute;
+      background: #333;
+      color: #fff;
+      font-size: 12px;
+      padding: 4px 8px;
+      border-radius: 4px;
+      max-width: 240px;
+      white-space: normal;
+      z-index: 100;
+      margin-top: 4px;
+      left: 0;
+    }
+
+    [data-tip] {
+      position: relative;
+    }
+
+    /* Block mode */
+    .file-row {
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+      flex-wrap: wrap;
+    }
+
+    .file-group label {
+      display: block;
+      font-size: 12px;
+      color: #666;
+      margin-bottom: 4px;
+    }
+
+    .file-group input[type=file] {
+      font-size: 13px;
+    }
+
+    .block-summary {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .block-item {
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      background: #fff;
+    }
+
+    .block-item summary {
+      padding: 10px 12px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .block-item summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .block-item[open] summary {
+      border-bottom: 1px solid #eee;
+    }
+
+    .block-inner {
+      padding: 10px 12px;
+      font-size: 12px;
+    }
+
+    .block-tx-list {
+      max-height: 300px;
+      overflow-y: auto;
+    }
+
+    .tx-row {
+      border-bottom: 1px solid #f0f0f0;
+      padding: 6px 0;
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+    }
+
+    .tx-row:last-child {
+      border-bottom: none;
+    }
+
+    .tx-hash {
+      font-family: monospace;
+      font-size: 11px;
+      color: #448;
+      word-break: break-all;
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border: 2px solid #ccc;
+      border-top-color: #448;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .segwit-bar {
+      margin-top: 6px;
+    }
+
+    .segwit-bar .bar-wrap {
+      background: #eee;
+      border-radius: 4px;
+      height: 12px;
+      margin-top: 4px;
+      position: relative;
+    }
+
+    .segwit-bar .bar-actual {
+      background: #4a8;
+      height: 12px;
+      border-radius: 4px;
+    }
+
+    .segwit-bar .bar-legacy {
+      position: absolute;
+      top: 0;
+      right: 0;
+      height: 12px;
+      background: rgba(200, 50, 50, 0.2);
+      border-radius: 0 4px 4px 0;
+      border: 1px dashed #c55;
+    }
+  </style>
+</head>
+
+<body>
+
+  <header>
+    <h1>⛓ Chain Lens</h1>
+    <span>Bitcoin Transaction Visualizer</span>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('tx')">Transaction Analyzer</button>
+    <button class="tab" onclick="showTab('block')">Block Explorer</button>
+  </div>
+
+  <!-- TRANSACTION TAB -->
+  <div id="tab-tx" class="page active">
+
+    <div class="card">
+      <h2>Paste fixture JSON</h2>
+      <textarea id="fixture-input" placeholder='Paste your fixture JSON here, e.g.:
+{
+  "network": "mainnet",
+  "raw_tx": "0100000001...",
+  "prevouts": [{ "txid": "...", "vout": 0, "value_sats": 10000, "script_pubkey_hex": "..." }]
+}'></textarea>
+      <div style="margin-top:8px; display:flex; gap:8px;">
+        <button onclick="analyzeTransaction()">Analyze</button>
+        <button class="secondary" onclick="loadExample()">Load Example</button>
+        <button class="secondary" onclick="clearTx()">Clear</button>
+      </div>
+    </div>
+
+    <div id="tx-error" class="error-box" style="display:none"></div>
+    <div id="tx-result" style="display:none">
+
+      <!-- Story summary -->
+      <div class="card" id="tx-story">
+        <h2>What happened?</h2>
+        <p id="story-text" style="line-height:1.6; color:#444;"></p>
+      </div>
+
+      <!-- Stats -->
+      <div class="card">
+        <h2>Transaction Details</h2>
+        <div class="stats" id="tx-stats"></div>
+      </div>
+
+      <!-- Warnings -->
+      <div id="tx-warnings-wrap" class="card" style="display:none">
+        <h2>Warnings</h2>
+        <div id="tx-warnings"></div>
+      </div>
+
+      <!-- Flow diagram -->
+      <div class="card">
+        <h2>Value Flow</h2>
+        <div class="flow">
+          <div class="flow-col">
+            <h3>Inputs <span data-tip="UTXOs being spent — existing Bitcoin being unlocked">(what is being spent)</span>
+            </h3>
+            <div id="flow-inputs"></div>
+            <div style="font-size:12px; color:#777; margin-top:6px;">Total: <strong id="total-in">—</strong></div>
+          </div>
+          <div class="flow-mid">
+            <div class="flow-arrow">→</div>
+            <div class="fee-label" id="fee-mid">Fee:<br>—</div>
+          </div>
+          <div class="flow-col">
+            <h3>Outputs <span data-tip="New UTXOs created — where the Bitcoin goes">(who receives)</span></h3>
+            <div id="flow-outputs"></div>
+            <div style="font-size:12px; color:#777; margin-top:6px;">Total: <strong id="total-out">—</strong></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SegWit savings -->
+      <div id="segwit-wrap" class="card" style="display:none">
+        <h2>SegWit Savings <span
+            data-tip="SegWit transactions get a fee discount because witness data counts as only 1/4 weight">(?)</span>
+        </h2>
+        <div id="segwit-info"></div>
+      </div>
+
+      <!-- Technical details -->
+      <div class="card">
+        <button class="details-toggle" onclick="toggleDetails()">Show technical details</button>
+        <div class="details-section" id="tech-details"></div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- BLOCK TAB -->
+  <div id="tab-block" class="page">
+
+    <div class="card">
+      <h2>Upload block files</h2>
+      <div class="file-row">
+        <div class="file-group">
+          <label>blk*.dat <span data-tip="Bitcoin block data file from the blocks/ directory">(?)</span></label>
+          <input type="file" id="blk-file" accept=".dat">
+        </div>
+        <div class="file-group">
+          <label>rev*.dat <span data-tip="Undo (reversal) data for the block">(?)</span></label>
+          <input type="file" id="rev-file" accept=".dat">
+        </div>
+        <div class="file-group">
+          <label>xor.dat <span data-tip="XOR key used to de-obfuscate block data">(?)</span></label>
+          <input type="file" id="xor-file" accept=".dat">
+        </div>
+        <div>
+          <button onclick="analyzeBlock()">Parse Blocks</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="block-error" class="error-box" style="display:none"></div>
+    <div id="block-loading" style="display:none; padding:10px; color:#555;">
+      <span class="spinner"></span> Parsing blocks, please wait…
+    </div>
+    <div id="block-result"></div>
+
+  </div>
+
+  <script>
+    const EXAMPLE_FIXTURE = {
+      "network": "mainnet",
+      "raw_tx": "0200000000010122222222222222222222222222222222222222222222222222222222222222220100000000feffffff02102700000000000016001403030303030303030303030303030303030303038813000000000000225120040404040404040404040404040404040404040404040404040404040404040402471e5180f383a5dcf31ae239e5999f8e6bc8928cd7bbc6c47dc0c596703d009d141c49d1197302d0e4af7dad5035654059faffed5bce60ffbe83a313b957168e894a497524e0a5b421b7934f06d9b55e5d766c1766e4958d7fde1d6c81cdc0dd99e07d65ea8642d86b9000000000",
+      "prevouts": [
+        {
+          "txid": "2222222222222222222222222222222222222222222222222222222222222222",
+          "vout": 1,
+          "value_sats": 20000,
+          "script_pubkey_hex": "00140505050505050505050505050505050505050505"
+        }
+      ]
+    };
+
+    function showTab(name) {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      document.querySelector(`.tab[onclick="showTab('${name}')"]`).classList.add('active');
+      document.getElementById('tab-' + name).classList.add('active');
+    }
+
+    function loadExample() {
+      document.getElementById('fixture-input').value = JSON.stringify(EXAMPLE_FIXTURE, null, 2);
+    }
+
+    function clearTx() {
+      document.getElementById('fixture-input').value = '';
+      document.getElementById('tx-result').style.display = 'none';
+      document.getElementById('tx-error').style.display = 'none';
+    }
+
+    function fmtSats(n) {
+      if (typeof n !== 'number') return '0 sats';
+      if (n >= 1e8) return (n / 1e8).toFixed(8) + ' BTC';
+      return n.toLocaleString() + ' sats';
+    }
+
+    function fmtHash(h) {
+      if (!h) return '—';
+      return h.slice(0, 8) + '…' + h.slice(-8);
+    }
+
+    function badgeHtml(type) {
+      if (!type) return '';
+      return `<span class="badge ${type.replace(/-/g, '_')}">${type.toUpperCase()}</span>`;
+    }
+
+    const WARN_MSGS = {
+      HIGH_FEE: 'High fee — the fee is unusually large (over 1,000,000 sats or over 200 sat/vB). Double-check before broadcasting.',
+      DUST_OUTPUT: 'Dust output — one or more outputs are below the minimum relay amount (546 sats). These may not be relayable.',
+      UNKNOWN_OUTPUT_SCRIPT: 'Unknown output script — at least one output uses a non-standard script type.',
+      RBF_SIGNALING: 'RBF signaling — this transaction can be replaced by a higher-fee version before it confirms.'
+    };
+
+    async function analyzeTransaction() {
+      const raw = document.getElementById('fixture-input').value.trim();
+      if (!raw) return;
+
+      let fixture;
+      try { fixture = JSON.parse(raw); }
+      catch (e) {
+        showTxError('Invalid JSON: ' + e.message);
+        return;
+      }
+
+      const res = await fetch('/api/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(fixture)
+      });
+      const data = await res.json();
+
+      if (!data.ok) {
+        showTxError((data.error?.code || 'ERROR') + ': ' + (data.error?.message || JSON.stringify(data)));
+        return;
+      }
+
+      renderTransaction(data);
+    }
+
+    function showTxError(msg) {
+      const el = document.getElementById('tx-error');
+      el.textContent = msg;
+      el.style.display = 'block';
+      document.getElementById('tx-result').style.display = 'none';
+    }
+
+    function renderTransaction(d) {
+      document.getElementById('tx-error').style.display = 'none';
+      document.getElementById('tx-result').style.display = 'block';
+
+      // Story
+      const ninputs = d.vin.length, noutputs = d.vout.length;
+      const story = `This transaction spends ${ninputs} input${ninputs > 1 ? 's' : ''} and creates ${noutputs} output${noutputs > 1 ? 's' : ''}. `
+        + `It moves ${fmtSats(d.total_output_sats)} worth of Bitcoin and pays a fee of ${fmtSats(d.fee_sats)} (${d.fee_rate_sat_vb} sat/vB). `
+        + (d.segwit ? `It uses SegWit encoding, saving ${d.segwit_savings?.savings_pct ?? 0}% in weight compared to a legacy equivalent. ` : 'It uses legacy (non-SegWit) encoding. ')
+        + (d.rbf_signaling ? 'It signals Replace-By-Fee, meaning it can be replaced by a higher-fee version before confirming.' : '');
+      document.getElementById('story-text').textContent = story;
+
+      // Stats
+      const stats = [
+        ['TXID', fmtHash(d.txid), true, 'Unique identifier of this transaction'],
+        ['WTXID', d.wtxid ? fmtHash(d.wtxid) : 'N/A (Legacy)', true, 'Witness TXID — includes witness data; same as TXID for legacy transactions'],
+        ['Fee', fmtSats(d.fee_sats), false, 'Inputs minus outputs — paid to the miner'],
+        ['Fee Rate', d.fee_rate_sat_vb + ' sat/vB', false, 'Fee per virtual byte — affects confirmation speed'],
+        ['Size', d.size_bytes + ' bytes', false, 'Raw serialized size'],
+        ['Weight', d.weight + ' WU', false, 'SegWit weight units — base bytes × 4 + witness bytes × 1'],
+        ['vBytes', d.vbytes + ' vB', false, 'Virtual bytes = weight / 4, used for fee calculation'],
+        ['Version', d.version, false, 'Transaction version'],
+        ['Inputs', d.vin.length, false, ''],
+        ['Outputs', d.vout.length, false, ''],
+        ['Locktime', d.locktime_type === 'none' ? 'None' : `${d.locktime_type}: ${d.locktime_value}`, false, 'Earliest block/time when transaction can be mined'],
+        ['SegWit', d.segwit ? 'Yes' : 'No', false, 'Whether this transaction uses SegWit encoding'],
+        ['RBF', d.rbf_signaling ? 'Signaled' : 'No', false, 'Replace-By-Fee — can this transaction be replaced?'],
+      ];
+      document.getElementById('tx-stats').innerHTML = stats.map(([label, val, mono, tip]) =>
+        `<div class="stat">
+      <div class="label"${tip ? ` data-tip="${tip}"` : ''}>${label}</div>
+      <div class="value${mono ? ' mono' : ''}">${val}</div>
+    </div>`
+      ).join('');
+
+      // Warnings
+      const warningsEl = document.getElementById('tx-warnings');
+      const warningsWrap = document.getElementById('tx-warnings-wrap');
+      if (d.warnings && d.warnings.length > 0) {
+        warningsEl.innerHTML = d.warnings.map(w =>
+          `<div class="warning"><strong>${w.code}</strong> — ${WARN_MSGS[w.code] || w.code}</div>`
+        ).join('');
+        warningsWrap.style.display = 'block';
+      } else {
+        warningsWrap.style.display = 'none';
+      }
+
+      // Flow inputs
+      document.getElementById('flow-inputs').innerHTML = d.vin.map(inp => {
+        const po = inp.prevout;
+        return `<div class="flow-item">
+      <div>${badgeHtml(inp.script_type)} <span class="addr">${inp.address || fmtHash(inp.txid) + ':' + inp.vout}</span></div>
+      <div class="amount">${fmtSats(po.value_sats)}</div>
+    </div>`;
+      }).join('');
+      document.getElementById('total-in').textContent = fmtSats(d.total_input_sats);
+
+      // Flow outputs
+      document.getElementById('flow-outputs').innerHTML = d.vout.map(out => {
+        const cls = out.script_type === 'op_return' ? 'flow-item op-return' : 'flow-item output';
+        return `<div class="${cls}">
+      <div>${badgeHtml(out.script_type)} <span class="addr">${out.address || (out.script_type === 'op_return' ? '(data: ' + (out.op_return_data_utf8 || out.op_return_data_hex?.slice(0, 20) || '') + ')' : 'Unknown')}</span></div>
+      <div class="amount">${fmtSats(out.value_sats)}</div>
+    </div>`;
+      }).join('');
+      document.getElementById('total-out').textContent = fmtSats(d.total_output_sats);
+      document.getElementById('fee-mid').innerHTML = `Fee:<br><strong>${fmtSats(d.fee_sats)}</strong>`;
+
+      // SegWit savings
+      const segwitWrap = document.getElementById('segwit-wrap');
+      if (d.segwit && d.segwit_savings) {
+        const s = d.segwit_savings;
+        const pct = Math.round((s.weight_actual / s.weight_if_legacy) * 100);
+        segwitWrap.style.display = 'block';
+        document.getElementById('segwit-info').innerHTML = `
+      <p style="font-size:13px; color:#555; margin-bottom:8px;">
+        Actual weight: <strong>${s.weight_actual} WU</strong> vs legacy equivalent: <strong>${s.weight_if_legacy} WU</strong> — saving <strong>${s.savings_pct}%</strong>.
+      </p>
+      <div class="segwit-bar">
+        <div style="font-size:11px; color:#777;">Weight comparison (green = actual, dashed = legacy)</div>
+        <div class="bar-wrap">
+          <div class="bar-actual" style="width:${pct}%"></div>
+          <div class="bar-legacy" style="width:${100 - pct}%"></div>
+        </div>
+      </div>
+    `;
+      } else {
+        segwitWrap.style.display = 'none';
+      }
+
+      // Technical details
+      let techHtml = `<h3 style="font-size:13px; margin-bottom:8px;">Raw data</h3>`;
+      techHtml += `<div class="mono-block" style="margin-bottom:10px;"><strong>txid:</strong> ${d.txid}\n<strong>wtxid:</strong> ${d.wtxid || 'N/A'}</div>`;
+      d.vin.forEach((inp, i) => {
+        techHtml += `<p style="font-size:12px; font-weight:600; margin:8px 0 4px;">Input ${i}</p>`;
+        techHtml += `<div class="mono-block">script_sig: ${inp.script_sig_hex || '(empty)'}\nscript_asm: ${inp.script_asm || '(empty)'}</div>`;
+        if (inp.witness && inp.witness.length > 0) {
+          techHtml += `<div class="mono-block" style="margin-top:4px;">witness[${inp.witness.length} items]: ${inp.witness.join(', ').slice(0, 200)}</div>`;
+        }
+        if (inp.witness_script_asm) {
+          techHtml += `<div class="mono-block" style="margin-top:4px;">witnessScript: ${inp.witness_script_asm}</div>`;
+        }
+      });
+      d.vout.forEach((out, i) => {
+        techHtml += `<p style="font-size:12px; font-weight:600; margin:8px 0 4px;">Output ${i}</p>`;
+        techHtml += `<div class="mono-block">script_pubkey: ${out.script_pubkey_hex}\nscript_asm: ${out.script_asm}</div>`;
+        if (out.op_return_data_hex !== undefined) {
+          techHtml += `<div class="mono-block" style="margin-top:4px;">OP_RETURN data (hex): ${out.op_return_data_hex}\nprotocol: ${out.op_return_protocol}</div>`;
+        }
+      });
+      document.getElementById('tech-details').innerHTML = techHtml;
+      document.getElementById('tech-details').classList.remove('open');
+    }
+
+    function toggleDetails() {
+      const el = document.getElementById('tech-details');
+      const btn = document.querySelector('.details-toggle');
+      if (el.classList.contains('open')) {
+        el.classList.remove('open');
+        btn.textContent = 'Show technical details';
+      } else {
+        el.classList.add('open');
+        btn.textContent = 'Hide technical details';
+      }
+    }
+
+    // Block mode
+    async function analyzeBlock() {
+      const blk = document.getElementById('blk-file').files[0];
+      const rev = document.getElementById('rev-file').files[0];
+      const xor = document.getElementById('xor-file').files[0];
+
+      if (!blk || !rev || !xor) {
+        document.getElementById('block-error').textContent = 'Please select all three files: blk*.dat, rev*.dat, xor.dat';
+        document.getElementById('block-error').style.display = 'block';
+        return;
+      }
+
+      document.getElementById('block-error').style.display = 'none';
+      document.getElementById('block-loading').style.display = 'block';
+      document.getElementById('block-result').innerHTML = '';
+
+      const form = new FormData();
+      form.append('blk', blk);
+      form.append('rev', rev);
+      form.append('xor', xor);
+
+      try {
+        const res = await fetch('/api/analyze-block', { method: 'POST', body: form });
+        const data = await res.json();
+        document.getElementById('block-loading').style.display = 'none';
+
+        if (!data.ok) {
+          document.getElementById('block-error').textContent = (data.error?.code || 'ERROR') + ': ' + (data.error?.message || '');
+          document.getElementById('block-error').style.display = 'block';
+          return;
+        }
+
+        renderBlocks(data.blocks);
+      } catch (e) {
+        document.getElementById('block-loading').style.display = 'none';
+        document.getElementById('block-error').textContent = 'Request failed: ' + e.message;
+        document.getElementById('block-error').style.display = 'block';
+      }
+    }
+
+    function renderBlocks(blocks) {
+      const container = document.getElementById('block-result');
+      if (!blocks || blocks.length === 0) {
+        container.innerHTML = '<p style="color:#777; padding:10px;">No blocks found.</p>';
+        return;
+      }
+
+      container.innerHTML = blocks.map((b, idx) => {
+        if (!b.ok) {
+          return `<div class="error-box">Block ${idx}: ${b.error?.message || 'parse error'}</div>`;
+        }
+        const h = b.block_header;
+        const txCount = b.tx_count;
+        const totalFees = b.block_stats ? b.block_stats.total_fees_sats : 0;
+        const merkleOk = h.merkle_root_valid;
+        const height = (b.coinbase && b.coinbase.bip34_height) ? b.coinbase.bip34_height : '—';
+        const txs = b.transactions || [];
+        const coinbaseTx = txs[0];
+
+        const txRows = txs.map((tx, i) => {
+          const isCoinbase = i === 0;
+          const outBadges = (tx.vout || []).map(o => badgeHtml(o.script_type)).join(' ');
+          const inBadges = (tx.vin || []).map(v => badgeHtml(v.script_type)).join(' ');
+          const inputRows = (tx.vin || []).map(inp =>
+            `<div style="padding:4px 0; border-bottom:1px solid #f5f5f5; font-size:11px;">
+          ${badgeHtml(inp.script_type)} <span style="font-family:monospace; color:#448;">${inp.address || fmtHash(inp.txid) + ':' + inp.vout}</span>
+          <span style="float:right; color:#555;">${fmtSats(inp.prevout?.value_sats ?? 0)}</span>
+        </div>`
+          ).join('');
+          const outputRows = (tx.vout || []).map(out =>
+            `<div style="padding:4px 0; border-bottom:1px solid #f5f5f5; font-size:11px;">
+          ${badgeHtml(out.script_type)} <span style="font-family:monospace; color:#448;">${out.address || (out.script_type === 'op_return' ? '(OP_RETURN)' : 'Unknown')}</span>
+          <span style="float:right; color:#2a6;">${fmtSats(out.value_sats)}</span>
+        </div>`
+          ).join('');
+          return `<details style="border-bottom:1px solid #f0f0f0;">
+        <summary style="padding:6px 4px; cursor:pointer; list-style:none; display:flex; justify-content:space-between; align-items:center; font-size:12px;">
+          <span>
+            <span style="font-family:monospace; color:#448;">${fmtHash(tx.txid || '')}</span>
+            ${isCoinbase ? '<span style="font-size:10px; background:#eee; border-radius:3px; padding:1px 5px; margin-left:4px;">coinbase</span>' : ''}
+            <span style="margin-left:6px; color:#888;">${(tx.vin || []).length}→${(tx.vout || []).length}</span>
+          </span>
+          <span style="color:#777;">${isCoinbase ? '' : fmtSats(tx.fee_sats || 0)}</span>
+        </summary>
+        <div style="padding:8px 12px; background:#fafafa; font-size:12px;">
+          <div style="display:flex; gap:16px; margin-bottom:6px;">
+            <span>SegWit: <strong>${tx.segwit ? 'Yes' : 'No'}</strong></span>
+            <span>Size: <strong>${tx.size_bytes ?? '—'} bytes</strong></span>
+            <span>vBytes: <strong>${tx.vbytes ?? '—'}</strong></span>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <div><div style="font-size:11px; color:#777; margin-bottom:4px;">INPUTS</div>${inputRows || '<div style="color:#aaa;font-size:11px;">—</div>'}</div>
+            <div><div style="font-size:11px; color:#777; margin-bottom:4px;">OUTPUTS</div>${outputRows || '<div style="color:#aaa;font-size:11px;">—</div>'}</div>
+          </div>
+        </div>
+      </details>`;
+        }).join('');
+
+
+        const txListHtml = txs.length < txCount
+          ? txRows + `<div style="padding:10px; color:#888; text-align:center; font-size:12px;"><i>Showing first ${txs.length} of ${txCount} transactions</i></div>`
+          : txRows;
+
+        return `<details class="block-item">
+      <summary>
+        <span>Block ${height} — ${txCount} txs</span>
+        <span style="font-weight:400; font-size:12px; color:#777;">${fmtSats(totalFees)} fees</span>
+      </summary>
+      <div class="block-inner">
+        <div class="stats" style="margin-bottom:12px;">
+          <div class="stat"><div class="label">Height</div><div class="value">${height}</div></div>
+          <div class="stat"><div class="label">Transactions</div><div class="value">${txCount}</div></div>
+          <div class="stat"><div class="label">Total Fees</div><div class="value">${fmtSats(totalFees)}</div></div>
+          <div class="stat"><div class="label">Merkle Root</div><div class="value" style="color:${merkleOk ? '#2a8' : '#c00'}">${merkleOk ? '✓ Valid' : '✗ Invalid'}</div></div>
+          <div class="stat"><div class="label">Block Hash</div><div class="value mono">${fmtHash(h.block_hash)}</div></div>
+          <div class="stat"><div class="label">Timestamp</div><div class="value">${new Date(h.timestamp * 1000).toUTCString().slice(5, 25)}</div></div>
+        </div>
+        ${(() => {
+            const summary = b.block_stats && b.block_stats.script_type_summary;
+            if (!summary || Object.keys(summary).length === 0) return '';
+            const badges = Object.entries(summary)
+              .sort((a, b) => b[1] - a[1])
+              .map(([type, count]) => `<span style="display:inline-flex;align-items:center;gap:4px;background:#f0f4ff;border:1px solid #d0d8f0;border-radius:4px;padding:2px 8px;font-size:11px;margin:2px;">${badgeHtml(type)}<span style="color:#555;">${count}</span></span>`)
+              .join('');
+            return `<div style="margin-bottom:12px;"><div style="font-size:11px;color:#777;margin-bottom:4px;font-weight:600;">OUTPUT SCRIPT TYPES</div><div style="display:flex;flex-wrap:wrap;gap:4px;">${badges}</div></div>`;
+          })()}
+        <h3 style="font-size:12px; color:#777; margin-bottom:6px;">Transactions</h3>
+        <div class="block-tx-list">${txListHtml}</div>
+      </div>
+    </details>`;
+      }).join('');
+    }
+  </script>
+</body>
+
+</html>
